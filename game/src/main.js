@@ -238,4 +238,4 @@ document.title = `DALANG — ${ROOMS[state.room].name}`;
 requestAnimationFrame(frame);
 window.__dalangReady = true;
 // Debug hook for automated play-testing (read-only state inspection).
-window.__dalang = { state, version: 1 };
+window.__dalang = { state, version: 2 };
