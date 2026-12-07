@@ -85,6 +85,19 @@ export function endingFor(state) {
   return 'worst';
 }
 
+// The ending's first line: the one action an NPC remembers, named out loud.
+// The ending screen leads with this, before any rank or number.
+export function rememberedAction(state) {
+  const m = state.memory;
+  if (m.sastro.listened) return 'Ki Sastro remembers: you sat and listened to the whole story.';
+  if (m.darmi.toldTruth) return 'Mbok Darmi remembers: you told her the truth about the Voice.';
+  if (m.bagas.paidFair) return 'Bagas remembers: you paid a fair price under a full moon.';
+  if (m.darmi.helped) return 'Mbok Darmi remembers: you brought her the palm sugar.';
+  if (m.sastro.interrupted) return 'Ki Sastro remembers: you would not sit still — but you came back.';
+  if (m.bagas.haggled) return 'Bagas remembers: you haggled him down — and still lit his lanterns.';
+  return 'The market remembers an apprentice who kept her promises.';
+}
+
 export function rankFor(state) {
   if (state.puzzlesSolved >= 9 && state.trust >= 6) return 'S';
   if (state.puzzlesSolved >= 7) return 'A';
