@@ -32,8 +32,14 @@ export function checkGamelan(state, played) {
 }
 
 // ---- River lantern puzzle: release the lanterns in the riddle's order. ----
+// The riddle states relations, not the order: sunrise first, the moon last,
+// the rice field before the deep river. The missing link is one observation
+// from the river scene itself — a red lantern already drifts just ahead of
+// a gold one — which fixes gold second. Relations + observation give exactly
+// one order: red, gold, green, blue, white. Nothing here recites it.
 export const LANTERN_ORDER = ['red', 'gold', 'green', 'blue', 'white'];
-export const LANTERN_RIDDLE = 'Sunrise first, then harvest gold, then the rice field, then the deep river, then the moon itself.';
+export const LANTERN_RIDDLE = 'Sunrise first, the moon itself last. The rice field comes before the deep river.';
+export const LANTERN_OBSERVATION = 'A red lantern already drifts ahead of a gold one on the water.';
 export function checkLanterns(state, released) {
   const correct = released.length === LANTERN_ORDER.length
     && released.every((c, i) => c === LANTERN_ORDER[i]);
@@ -45,7 +51,7 @@ export function checkLanterns(state, released) {
     }
     return { ok: true, first, line: 'The lanterns drift in their true order. The river gives back a small gong.' };
   }
-  return { ok: false, first: false, line: 'The river refuses that order. Sunrise first — then harvest gold.' };
+  return { ok: false, first: false, line: 'The river refuses that order. Sunrise first, the moon last — and the field comes before the deep river. Look at the lanterns already on the water.' };
 }
 
 // ---- Batik puzzle: complete the motif. Parang, kawung, parang, kawung — what next? ----
