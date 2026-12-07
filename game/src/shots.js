@@ -20,29 +20,42 @@ function base(state, room, inv, larasX) {
 
 export function applyShot(state, name) {
   if (name === 'cover') {
-    // Densest gameplay frame: market, Laras mid-scene, 3+ hotspots, dialogue, 4 items.
+    // The cover states the central mystery, not a destination: the Voice is
+    // stolen, the final show is tonight, and kindness is the stated way back.
     base(state, 'market', ['koin', 'lentera', 'kopi', 'topeng'], 640);
     state.puzzlesSolved = 3;
     state.trust = 3;
     state.score = 350;
     startDialogue(state, 'Mbok Darmi', [
-      'The key opens the mask storeroom behind Ki Sastro’s house. Take your lantern — it is dark as a closed eye in there.',
+      'Arjuna walked off the screen tonight and took the Voice of the Gamelan with him. Find him, Laras — before the final show, and kindly, if you can.',
     ]);
   } else if (name === 'puzzle') {
-    // The gamelan puzzle mid-play: two notes rung, two to go.
-    base(state, 'stage', ['koin', 'lentera', 'arjuna', 'batik'], 480);
-    state.puzzlesSolved = 5;
-    state.trust = 4;
-    state.score = 600;
-    state.flags.metSastro = true;
-    state.overlay = { type: 'gamelan', played: ['kenong', 'gong'] };
-    state.lastLine = 'Kenong, gong… the phrase Ki Sastro taught me. Two more notes.';
+    // The signature puzzle, mid-decision: the final shadow play, one true line
+    // already chosen, the unkind lines still on the table. The objective is
+    // visible (three true lines, in the order the story earned them) and the
+    // context is in the inventory: Arjuna whole, the small gong found.
+    base(state, 'balai', ['lentera', 'arjunaFixed', 'srikandi', 'gong', 'surat'], 640);
+    state.puzzlesSolved = 8;
+    state.trust = 6;
+    state.score = 950;
+    state.flags.canPerform = true;
+    state.flags.repairSolved = true;
+    state.flags.gamelanSolved = true;
+    state.memory.sastro.listened = true;
+    state.memory.bagas.paidFair = true;
+    state.overlay = { type: 'perform', picked: [PERFORM_LINES[0]], pool: performPool() };
+    state.lastLine = 'Three true lines, in the order the story earned them. Arjuna is whole, the gong is found — now choose the words kindly.';
   } else if (name === 'ending') {
-    // The deepest moment: final performance, S-rank results screen with the score.
+    // The deepest moment: the ending leads with what the market remembers —
+    // sitting down and listening — and the rank is a small footnote.
     base(state, 'balai', ['lentera', 'arjunaFixed', 'srikandi', 'gong', 'surat'], 640);
     state.puzzlesSolved = 9;
     state.trust = 7;
     state.score = 1150;
+    state.memory.sastro.listened = true;
+    state.memory.bagas.paidFair = true;
+    state.memory.darmi.toldTruth = true;
+    state.memory.darmi.helped = true;
     state.ending = 'best';
     state.log = [
       'Puzzle solved: trade (+50)', 'Puzzle solved: mask (+100)', 'Puzzle solved: gamelan (+100)',
@@ -58,7 +71,7 @@ export function applyShot(state, name) {
     state.score = 450;
     state.flags.hasMelati = true;
     state.overlay = { type: 'lantern', released: ['red', 'gold'] };
-    state.lastLine = 'Sunrise first, then harvest gold… the riddle is a recipe for light.';
+    state.lastLine = 'Sunrise first, the moon itself last… and gold rides just behind the sunrise — the river shows its own order.';
   } else {
     return false;
   }
