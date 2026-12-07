@@ -3,6 +3,7 @@
 // (hover, clock, and the clickable rects this frame registers for input.js).
 
 import { GAME_TITLE, VIEW_W, VIEW_H, SCENE_H, ROOMS, HOTSPOTS, ITEMS, NPCS, ENDINGS } from './config.js';
+import { rememberedAction } from './state.js';
 
 // Whether a hotspot's `need` gate is open. Item gates read the inventory; the rest read flags.
 export function gateOpen(state, need) {
@@ -73,6 +74,46 @@ function lantern(ctx, x, y, s, glow) {
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(x, y, s * 0.7, s, 0, 0, 7); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x, y - s - 10); ctx.stroke();
+}
+
+// A river lantern: ribbed paper body with a flame inside, floating on the water
+// with its reflection below. Used in the river scene and the lantern overlay.
+function riverLantern(ctx, x, y, s, color, t) {
+  const bob = Math.sin((t || 0) / 1200 + x) * 2;
+  const yy = y + bob;
+  // reflection on the water
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.ellipse(x, yy + s + 8, s * 0.8, s * 0.35, 0, 0, 7); ctx.fill();
+  ctx.restore();
+  // flame glow
+  const g = ctx.createRadialGradient(x, yy, 1, x, yy, s * 1.6);
+  g.addColorStop(0, 'rgba(255,190,90,0.6)');
+  g.addColorStop(1, 'rgba(255,190,90,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, yy, s * 1.6, 0, 7); ctx.fill();
+  // paper body
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.ellipse(x, yy, s * 0.85, s, 0, 0, 7); ctx.fill();
+  // ribs
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1.5;
+  for (const dx of [-s * 0.4, 0, s * 0.4]) {
+    ctx.beginPath(); ctx.ellipse(x + dx, yy, s * 0.18, s * 0.92, 0, 0, 7); ctx.stroke();
+  }
+  // flame
+  ctx.fillStyle = '#fff2b0';
+  ctx.beginPath();
+  ctx.moveTo(x, yy - s * 0.55);
+  ctx.quadraticCurveTo(x + s * 0.3, yy, x, yy + s * 0.3);
+  ctx.quadraticCurveTo(x - s * 0.3, yy, x, yy - s * 0.55);
+  ctx.fill();
+  // cap + string
+  ctx.fillStyle = '#8a4a10';
+  ctx.fillRect(x - s * 0.3, yy - s - 4, s * 0.6, 5);
+  ctx.strokeStyle = '#8a4a10'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, yy - s - 4); ctx.lineTo(x, yy - s - 12); ctx.stroke();
 }
 
 // Laras: sanggul bun, batik sash, lantern in hand — readable by silhouette alone.
@@ -250,13 +291,14 @@ function paintRiver(ctx, t) {
     const w = 60 + i * 26;
     ctx.fillRect(640 - w / 2, 390 + i * 9, w, 4);
   }
-  // floating lanterns
-  const cols = ['#ff5a4a', '#ffb347', '#5ab45a', '#4a8cff', '#f5f0e1'];
-  cols.forEach((c, i) => {
-    const x = 480 + i * 80 + Math.sin(t / 1200 + i) * 8;
-    ctx.fillStyle = c;
-    ctx.beginPath(); ctx.ellipse(x, 420 + (i % 2) * 18, 16, 12, 0, 0, 7); ctx.fill();
-  });
+  // floating lanterns, drawn as real lanterns: paper body, ribs, flame, reflection.
+  // Two ride together on the moon-road — a red one just ahead of a gold one.
+  // That pair is the river puzzle's one observation: gold follows the sunrise.
+  const drift = [
+    ['#ff5a4a', 520, 420], ['#ffb347', 592, 432],
+    ['#5ab45a', 770, 414], ['#4a8cff', 890, 446], ['#f5f0e1', 400, 448],
+  ];
+  drift.forEach(([c, x, y], i) => riverLantern(ctx, x, y, 15, c, t + i * 700));
   // banks + jasmine bush
   ctx.fillStyle = '#0c1a10';
   ctx.fillRect(0, 440, 260, 120); ctx.fillRect(1020, 440, 260, 120);
@@ -355,40 +397,63 @@ const PAINTERS = {
   house: paintHouse, store: paintStore, balai: paintBalai,
 };
 
-// ---- hotspots: pulsing gold rings + a small icon, so they look usable ----
+// ---- hotspots: quiet by default, emphatic only on hover ----
+// A hotspot at rest is a small pulsing gold dot (and, for things you can use —
+// talk, puzzle, take — a faint thin ring at low alpha), so the painted scene
+// and its focal point read first. The strong dashed ring and the verb label
+// appear only on hover or selection. The objects themselves carry the
+// affordance: NPC figures, stalls, the glowing screen.
 function drawHotspots(ctx, state, ui, t) {
   const spots = HOTSPOTS[state.room] || [];
   for (const h of spots) {
     const locked = h.need && !gateOpen(state, h.need);
-    const pulse = 0.5 + Math.sin(t / 300 + h.x) * 0.25;
     const hovered = ui.hover && ui.hover.id === h.id;
-    const dim = h.kind === 'examine' ? 0.55 : 1; // scenery hints whisper; usable things shine
-    ctx.save();
-    ctx.globalAlpha = (locked ? 0.35 : 0.55 + pulse * 0.45) * dim;
-    ctx.strokeStyle = hovered ? '#ffe08a' : '#e8b64c';
-    ctx.lineWidth = hovered ? 4 : 2.5;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.ellipse(h.x + h.w / 2, h.y + h.h / 2, h.w / 2 + 6, h.h / 2 + 6, 0, 0, 7);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // sparkle dot
-    ctx.fillStyle = '#ffe08a';
-    ctx.beginPath(); ctx.arc(h.x + h.w / 2, h.y + 4, 4, 0, 7); ctx.fill();
-    ctx.restore();
+    const cx = h.x + h.w / 2;
+    const cy = h.y + h.h / 2;
+    const usable = h.kind === 'talk' || h.kind === 'puzzle' || h.kind === 'take' || h.kind === 'use';
     if (hovered) {
+      ctx.save();
+      ctx.globalAlpha = locked ? 0.5 : 1;
+      ctx.strokeStyle = '#ffe08a';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, h.w / 2 + 6, h.h / 2 + 6, 0, 0, 7);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
       ctx.fillStyle = 'rgba(10,8,20,0.85)';
       const label = state.selected ? `Use ${ITEMS[state.selected].name} on ${h.label.toLowerCase()}` : h.verb;
       ctx.font = 'bold 15px Georgia, serif';
       const w = ctx.measureText(label).width + 20;
-      ctx.fillRect(h.x + h.w / 2 - w / 2, h.y - 30, w, 24);
+      ctx.fillRect(cx - w / 2, h.y - 30, w, 24);
       ctx.fillStyle = '#ffe08a';
       ctx.textAlign = 'center';
-      ctx.fillText(label, h.x + h.w / 2, h.y - 13);
+      ctx.fillText(label, cx, h.y - 13);
+      continue;
     }
+    // At rest: a small pulsing dot, plus a whisper of a ring on usable things.
+    const pulse = 0.5 + Math.sin(t / 300 + h.x) * 0.25;
+    ctx.save();
+    ctx.globalAlpha = (locked ? 0.3 : 0.8) * (0.6 + pulse * 0.4);
+    ctx.fillStyle = '#ffe08a';
+    ctx.beginPath(); ctx.arc(cx, h.y + 4, 3.5, 0, 7); ctx.fill();
+    if (usable) {
+      ctx.globalAlpha = locked ? 0.08 : 0.16;
+      ctx.strokeStyle = '#e8b64c';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, h.w / 2 + 4, h.h / 2 + 4, 0, 0, 7);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
   }
 }
 
+// The HUD names the room and the puzzle count only. Exact Trust and Score are
+// a story the ending tells, not numbers that hover over every scene.
 function drawHud(ctx, state) {
   const room = ROOMS[state.room];
   ctx.fillStyle = 'rgba(10,8,20,0.72)';
@@ -399,7 +464,7 @@ function drawHud(ctx, state) {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#e8dcc0';
   ctx.font = '15px Georgia, serif';
-  ctx.fillText(`Puzzles ${state.puzzlesSolved}/9   Trust ${state.trust}/8   Score ${state.score}`, VIEW_W - 14, 23);
+  ctx.fillText(`Puzzles ${state.puzzlesSolved}/9`, VIEW_W - 14, 23);
 }
 
 // ---- dialogue bar + inventory strip ----
@@ -533,14 +598,70 @@ function drawOverlay(ctx, state, ui, t) {
     overlayPanel(ctx, 'The Four-Note Phrase', knowsPhrase
       ? 'Kenong, gong, kempul, bonang — play it in order. Click the gongs.'
       : 'Four gongs, one phrase. Ki Sastro knows it — or Mbok Darmi might vouch for you.');
+    // Four instruments with four different bodies, not four discs: a kenong
+    // kettle on a low stand, a great gong hung in a carved frame, a smaller
+    // hung kempul, and a bonang rack of small kettles. Hit areas stay generous.
     const notes = ['kenong', 'gong', 'kempul', 'bonang'];
     notes.forEach((n, i) => {
       const x = 360 + i * 190;
       const played = o.played.includes(n);
-      ctx.fillStyle = played ? '#ffe08a' : '#b8860b';
-      ctx.beginPath(); ctx.arc(x, 300, 62, 0, 7); ctx.fill();
-      ctx.fillStyle = played ? '#7a5c10' : '#5a3a10';
-      ctx.beginPath(); ctx.arc(x, 300, 26, 0, 7); ctx.fill();
+      const gold = played ? '#ffe08a' : '#b8860b';
+      const dark = played ? '#a8821e' : '#5a3a10';
+      if (played) {
+        const g = ctx.createRadialGradient(x, 300, 4, x, 300, 90);
+        g.addColorStop(0, 'rgba(255,224,138,0.5)');
+        g.addColorStop(1, 'rgba(255,224,138,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x, 300, 90, 0, 7); ctx.fill();
+      }
+      if (n === 'kenong') {
+        // kettle gong on a low wooden stand
+        ctx.fillStyle = '#6a4a22'; ctx.fillRect(x - 58, 348, 116, 10);
+        ctx.fillStyle = gold;
+        ctx.beginPath(); ctx.ellipse(x, 312, 52, 40, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = dark;
+        ctx.beginPath(); ctx.arc(x, 300, 16, 0, 7); ctx.fill(); // knob
+        ctx.strokeStyle = dark; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(x, 312, 36, 28, 0, 0, 7); ctx.stroke();
+      } else if (n === 'gong') {
+        // great gong, hung by ropes in a tall carved frame
+        ctx.fillStyle = '#6a4a22';
+        ctx.fillRect(x - 74, 222, 12, 150); ctx.fillRect(x + 62, 222, 12, 150);
+        ctx.fillRect(x - 80, 214, 160, 12);
+        ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x - 40, 226); ctx.lineTo(x - 40, 248); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + 40, 226); ctx.lineTo(x + 40, 248); ctx.stroke();
+        ctx.fillStyle = gold;
+        ctx.beginPath(); ctx.arc(x, 306, 56, 0, 7); ctx.fill();
+        ctx.fillStyle = dark;
+        ctx.beginPath(); ctx.arc(x, 306, 20, 0, 7); ctx.fill(); // boss
+        ctx.strokeStyle = dark; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, 306, 44, 0, 7); ctx.stroke();
+      } else if (n === 'kempul') {
+        // smaller hung gong, lower frame
+        ctx.fillStyle = '#6a4a22';
+        ctx.fillRect(x - 52, 248, 10, 124); ctx.fillRect(x + 42, 248, 10, 124);
+        ctx.fillRect(x - 58, 240, 116, 10);
+        ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x - 26, 250); ctx.lineTo(x - 26, 268); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + 26, 250); ctx.lineTo(x + 26, 268); ctx.stroke();
+        ctx.fillStyle = gold;
+        ctx.beginPath(); ctx.arc(x, 306, 38, 0, 7); ctx.fill();
+        ctx.fillStyle = dark;
+        ctx.beginPath(); ctx.arc(x, 306, 13, 0, 7); ctx.fill(); // boss
+      } else {
+        // bonang: a rack holding three small kettle gongs
+        ctx.fillStyle = '#6a4a22';
+        ctx.fillRect(x - 66, 344, 132, 10);
+        ctx.fillRect(x - 66, 300, 10, 48); ctx.fillRect(x + 56, 300, 10, 48);
+        for (let k = -1; k <= 1; k++) {
+          const kx = x + k * 42;
+          ctx.fillStyle = gold;
+          ctx.beginPath(); ctx.ellipse(kx, 322, 19, 15, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = dark;
+          ctx.beginPath(); ctx.arc(kx, 316, 5, 0, 7); ctx.fill(); // knob
+        }
+      }
       ctx.fillStyle = '#f5f0e1';
       ctx.font = 'bold 16px Georgia, serif'; ctx.textAlign = 'center';
       ctx.fillText(n, x, 400);
@@ -550,23 +671,34 @@ function drawOverlay(ctx, state, ui, t) {
     ctx.font = '16px Georgia, serif';
     ctx.fillText(`Played: ${o.played.join(' → ') || '—'}`, 640, 440);
   } else if (o.type === 'lantern') {
-    overlayPanel(ctx, 'The River Lanterns', '“Sunrise first, then harvest gold, then the rice field, then the deep river, then the moon itself.”');
+    overlayPanel(ctx, 'The River Lanterns', '“Sunrise first, the moon itself last. The rice field comes before the deep river.”');
+    // The scene's own observation, stated once: a red lantern already drifts
+    // ahead of a gold one on the water. That fixes gold second; the riddle
+    // fixes the rest. Nothing here recites the full order.
+    ctx.fillStyle = '#c9a86a';
+    ctx.font = 'italic 14px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('Look at the water first: a red lantern already drifts ahead of a gold one.', 640, 182);
     const cols = [['red', '#ff5a4a'], ['gold', '#ffb347'], ['green', '#5ab45a'], ['blue', '#4a8cff'], ['white', '#f5f0e1']];
     cols.forEach(([name, c], i) => {
       const x = 340 + i * 150;
       const done = o.released.includes(name);
-      ctx.globalAlpha = done ? 0.35 : 1;
-      ctx.fillStyle = c;
-      ctx.beginPath(); ctx.ellipse(x, 300, 42, 52, 0, 0, 7); ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.save();
+      ctx.globalAlpha = done ? 0.4 : 1;
+      riverLantern(ctx, x, 300, 34, c, t + i * 500);
+      ctx.restore();
       ctx.fillStyle = '#f5f0e1';
       ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'center';
-      ctx.fillText(name, x, 390);
+      ctx.fillText(name, x, 392);
       ui.buttons.push({ x: x - 55, y: 240, w: 110, h: 140, action: { type: 'lantern', color: name } });
+    });
+    // The released lanterns enter the scene, in the order they were released.
+    o.released.forEach((name, i) => {
+      const c = cols.find(([n]) => n === name)[1];
+      riverLantern(ctx, 640 + (i - (o.released.length - 1) / 2) * 56, 424, 13, c, t + i * 500);
     });
     ctx.fillStyle = '#e8dcc0';
     ctx.font = '16px Georgia, serif';
-    ctx.fillText(`Released: ${o.released.join(' → ') || '—'}`, 640, 440);
+    ctx.fillText(`Released: ${o.released.join(' → ') || '—'}`, 640, 462);
   } else if (o.type === 'batik') {
     overlayPanel(ctx, 'The Missing Motif', 'Parang, kawung, parang, kawung — what comes next?');
     ['parang', 'kawung', 'parang', 'kawung', '?'].forEach((m, i) => {
@@ -600,9 +732,9 @@ function drawOverlay(ctx, state, ui, t) {
       ctx.fillText(line, 296, y + 24);
       ui.buttons.push({ x: 280, y, w: 720, h: 38, action: { type: 'perform', line } });
     });
-    ctx.fillStyle = '#e8dcc0';
-    ctx.font = '16px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText(`Picked ${o.picked.length}/3`, 640, 440);
+    ctx.fillStyle = '#c9a86a';
+    ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'right';
+    ctx.fillText(`Picked ${o.picked.length}/3`, 1020, 150);
   } else if (o.type === 'ending') {
     const e = ENDINGS[state.ending];
     ctx.fillStyle = 'rgba(20,10,30,0.78)';
@@ -612,16 +744,24 @@ function drawOverlay(ctx, state, ui, t) {
     ctx.fillStyle = '#ffe08a';
     ctx.font = 'bold 34px Georgia, serif'; ctx.textAlign = 'center';
     ctx.fillText(e.title, 640, 150);
-    ctx.fillStyle = '#e8b64c';
-    ctx.font = 'bold 64px Georgia, serif';
-    ctx.fillText(`RANK ${e.rank}`, 640, 240);
+    // What the market remembers comes first, and large: one specific action,
+    // named, before any grade. The rank and the numbers are a small footnote.
+    const remembered = rememberedAction(state);
+    ctx.strokeStyle = '#e8b64c'; ctx.lineWidth = 2;
+    ctx.strokeRect(280, 176, 720, 66);
+    ctx.fillStyle = '#c9a86a';
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.fillText('T H E   M A R K E T   R E M E M B E R S', 640, 200);
+    ctx.fillStyle = '#ffe08a';
+    ctx.font = 'italic 19px Georgia, serif';
+    wrapText(ctx, remembered, 640, 226, 680, 24);
     ctx.fillStyle = '#f5f0e1';
     ctx.font = '18px Georgia, serif';
     ctx.textAlign = 'center';
-    wrapText(ctx, e.text, 640, 300, 600, 26);
-    ctx.fillStyle = '#e8dcc0';
-    ctx.font = '17px Georgia, serif';
-    ctx.fillText(`Puzzles solved: ${state.puzzlesSolved}/9    Trust: ${state.trust}/8    Score: ${state.score}`, 640, 420);
+    wrapText(ctx, e.text, 640, 290, 600, 26);
+    ctx.fillStyle = '#c9a86a';
+    ctx.font = '15px Georgia, serif';
+    ctx.fillText(`Rank ${e.rank}  ·  Puzzles ${state.puzzlesSolved}/9  ·  Trust ${state.trust}/8  ·  Score ${state.score}`, 640, 436);
     ctx.fillStyle = '#9a8a6a';
     ctx.font = '14px Georgia, serif';
     ctx.fillText('DALANG — a Javanese night-market shadow-puppet mystery. Thank you for playing.', 640, 480);
