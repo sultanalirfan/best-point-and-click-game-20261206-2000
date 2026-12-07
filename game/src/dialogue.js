@@ -32,7 +32,7 @@ export function talkBagas(state) {
     if (m.haggled && !m.hintGiven) {
       startDialogue(state, 'Bagas', [
         'You haggled me down to two coins, remember? A lantern seller remembers.',
-        'Still — the river lanterns like an order. Red first, like a sunrise. That one is free.',
+        'Still — the river lanterns like an order. Sunrise first, like a red dawn. The moon itself goes last. That much is free.',
       ]);
       m.hintGiven = true;
       addTrust(state, 0);
@@ -125,6 +125,7 @@ export function talkDarmi(state) {
     startDialogue(state, 'Mbok Darmi', [
       'The key opens the mask storeroom behind Ki Sastro’s house. Take your lantern — it is dark as a closed eye in there.',
       'And Laras? When you find Arjuna — listen first. Puppets steal for a reason.',
+      'One more thing, for the river: watch the lanterns already on the water. Gold rides just behind the sunrise.',
     ]);
     return;
   }
