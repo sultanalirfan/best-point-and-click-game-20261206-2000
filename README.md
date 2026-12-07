@@ -22,8 +22,8 @@ http://localhost:8080). No network, no build step, no install.
 - **Collect and combine** 14 items (5 recipes). Gold thread + the torn Arjuna
   puppet, for example, is the only way to make him whole.
 - **Solve 9 story puzzles**: an honest trade, a mask matched to its shadow, the
-  four-note gamelan phrase, river lanterns in the riddle's order, a missing batik
-  motif, a puppet repair, and the final shadow play.
+  four-note gamelan phrase, river lanterns in the order the riddle and the river
+  itself reveal, a missing batik motif, a puppet repair, and the final shadow play.
 - **Keys 1–9** select inventory items; **Esc** steps back from a puzzle.
 
 ## What is inside
@@ -31,7 +31,8 @@ http://localhost:8080). No network, no build step, no install.
 - 7 painted rooms, each with one clear focal point (banyan + ferris wheel, the
   glowing wayang screen, the moon-road on the river, the great stage).
 - 3 layered progression systems: NPC memory/trust (0–8), inventory crafting
-  (14 items, 5 recipes), and a 9-puzzle story chain with an S-rank results screen.
+  (14 items, 5 recipes), and a 9-puzzle story chain whose ending names the one
+  action the market remembers before any rank or score.
 - Synthesised gamelan sound (WebAudio, no audio files). All art is drawn in code.
 
 ## Structure
